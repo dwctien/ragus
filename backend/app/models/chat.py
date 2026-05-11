@@ -1,13 +1,18 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
-class Citation(BaseModel):
-    source_id: str
-    snippet: str
-    # TODO: Add optional metadata fields (page, section, url, score).
+class RetrievalMetadata(BaseModel):
+    chunk_id: str = Field(default="")
+    source: str = Field(default="")
+    page: int = Field(default=0)
 
 
-class AnswerPayload(BaseModel):
-    answer: str
-    citations: list[Citation]
-    # TODO: Add confidence and trace fields for observability.
+class RetrievalResult(BaseModel):
+    text: str
+    score: float
+    metadata: RetrievalMetadata
+
+
+class RetrievalResponse(BaseModel):
+    query: str
+    results: list[RetrievalResult]
