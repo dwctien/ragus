@@ -1,7 +1,6 @@
 from __future__ import annotations
 
-from pathlib import Path
-
+from app.core.config import settings
 from app.rag.embeddings.embedding_service import EmbeddingService
 from app.rag.vectorstore.chroma_client import ChromaDBClient
 
@@ -31,7 +30,10 @@ def retrieve(query: str, top_k: int = 5) -> list[dict]:
     query_embedding = embedding_service.embed_query(query)
     print(f"[RETRIEVAL] Query embedding dimension: {len(query_embedding)}")
 
-    chroma_client = ChromaDBClient(persist_dir=Path("backend/data/chroma"), collection_name="ragus_documents")
+    chroma_client = ChromaDBClient(
+        persist_dir=settings.RAG_CHROMA_PERSIST_DIRECTORY,
+        collection_name=settings.RAG_CHROMA_COLLECTION_NAME,
+    )
     raw_results = chroma_client.query(query_embedding=query_embedding, top_k=top_k)
 
     retrieved = [
