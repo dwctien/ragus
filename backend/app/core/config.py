@@ -1,4 +1,9 @@
+from pathlib import Path
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+BACKEND_DIR = Path(__file__).resolve().parents[2]
 
 
 class Settings(BaseSettings):
@@ -9,8 +14,9 @@ class Settings(BaseSettings):
     OPENAI_API_KEY: str = ""
     GEMINI_API_KEY: str = ""
 
-    CHROMA_PERSIST_DIRECTORY: str = "./data/chroma"
-    EMBEDDING_MODEL_NAME: str = "BAAI/bge-m3"
+    RAG_CHROMA_PERSIST_DIRECTORY: str = str(BACKEND_DIR / "data" / "chroma")
+    RAG_CHROMA_COLLECTION_NAME: str = "ragus_documents"
+    RAG_EMBEDDING_MODEL_NAME: str = "BAAI/bge-m3"
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
