@@ -9,6 +9,7 @@ interface Source {
   page: number;
   chunk_id: string;
   text?: string;
+  rank?: number;
 }
 
 interface ChatResponse {
@@ -38,10 +39,14 @@ function getFilename(source: string) {
   return source.split(/[\\/]/).pop() ?? source;
 }
 
+function cn(...classes: Array<string | false | null | undefined>) {
+  return classes.filter(Boolean).join(" ");
+}
+
 function parseAnswerWithCitations(answer: string): AnswerPart[] {
   try {
     const citationRegex =
-      /\[Nguồn:\s*page\s+(\d+),\s*source\s+([^,\]]+),\s*chunk_id\s+[^\]]+\]/gi;
+      /\[Nguồn:\s*page\s+(\d+),\s*(?:source\s+)?([^,\]]+),\s*chunk_id\s+[^\]]+\]/gi;
     const parts: AnswerPart[] = [];
     let lastIndex = 0;
     let citationIndex = 1;
@@ -78,48 +83,129 @@ function parseAnswerWithCitations(answer: string): AnswerPart[] {
   }
 }
 
+function getCitationSources(answer: string): Array<Pick<Source, "source" | "page">> {
+  const parts = parseAnswerWithCitations(answer);
+  const seen = new Set<string>();
+  const citations: Array<Pick<Source, "source" | "page">> = [];
+
+  parts.forEach((part) => {
+    if (part.type !== "citation") return;
+
+    const filename = getFilename(part.source);
+    const key = `${filename.toLowerCase()}::${part.page}`;
+
+    if (seen.has(key)) return;
+
+    seen.add(key);
+    citations.push({
+      source: part.source,
+      page: part.page,
+    });
+  });
+
+  return citations;
+}
+
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
-function SourceCard({ source, index }: { source: Source; index: number }) {
-  const [expanded, setExpanded] = useState(false);
+function SourceListItem({
+  source,
+  index,
+  isDarkMode,
+}: {
+  source: Pick<Source, "source" | "page">;
+  index: number;
+  isDarkMode: boolean;
+}) {
   const filename = getFilename(source.source);
 
   return (
-    <div className="border border-slate-200 rounded-lg bg-white overflow-hidden">
-      <div className="flex items-start gap-3 px-4 py-3">
-        <span className="flex-shrink-0 w-6 h-6 rounded-full bg-blue-600 text-white text-xs font-bold flex items-center justify-center mt-0.5">
-          {index}
-        </span>
-        <div className="flex-1 min-w-0">
-          <p className="text-sm font-medium text-slate-800 truncate" title={filename}>
-            {filename}
-          </p>
-          <div className="flex items-center gap-3 mt-1">
-            <span className="text-xs text-slate-500">
-              Page&nbsp;<span className="font-medium text-slate-700">{source.page}</span>
-            </span>
-          </div>
-        </div>
-        {source.text && (
-          <button
-            onClick={() => setExpanded((v) => !v)}
-            className="flex-shrink-0 text-xs text-blue-600 hover:text-blue-800 font-medium transition-colors"
-            aria-expanded={expanded}
-          >
-            {expanded ? "Hide" : "Preview"}
-          </button>
+    <div
+      className={cn(
+        "flex items-center gap-3 rounded-lg border px-3 py-2",
+        isDarkMode ? "border-slate-700 bg-slate-900" : "border-slate-200 bg-white"
+      )}
+    >
+      <span className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-blue-600 text-xs font-bold text-white">
+        {index}
+      </span>
+      <p
+        className={cn(
+          "min-w-0 flex-1 truncate text-sm",
+          isDarkMode ? "text-slate-200" : "text-slate-700"
         )}
+        title={`${filename} · page ${source.page}`}
+      >
+        <span className="font-medium">{filename}</span>
+        <span className={cn("mx-1.5", isDarkMode ? "text-slate-500" : "text-slate-400")}>·</span>
+        <span className={isDarkMode ? "text-slate-400" : "text-slate-500"}>page {source.page}</span>
+      </p>
+    </div>
+  );
+}
+
+function RetrievalChunkCard({
+  source,
+  index,
+  isDarkMode,
+}: {
+  source: Source;
+  index: number;
+  isDarkMode: boolean;
+}) {
+  const filename = getFilename(source.source);
+  const rank = source.rank ?? index;
+  const preview = source.text?.trim();
+
+  return (
+    <div
+      className={cn(
+        "rounded-lg border px-4 py-3",
+        isDarkMode ? "border-slate-800 bg-slate-950" : "border-slate-200 bg-slate-50"
+      )}
+    >
+      <div className="grid gap-2 text-xs sm:grid-cols-2">
+        <div>
+          <span className={isDarkMode ? "text-slate-500" : "text-slate-400"}>rank</span>
+          <span className={cn("ml-2 font-semibold", isDarkMode ? "text-slate-200" : "text-slate-700")}>
+            {rank}
+          </span>
+        </div>
+        <div className="min-w-0">
+          <span className={isDarkMode ? "text-slate-500" : "text-slate-400"}>source</span>
+          <span
+            className={cn("ml-2 font-semibold", isDarkMode ? "text-slate-200" : "text-slate-700")}
+            title={filename}
+          >
+            {filename}
+          </span>
+        </div>
+        <div>
+          <span className={isDarkMode ? "text-slate-500" : "text-slate-400"}>page</span>
+          <span className={cn("ml-2 font-semibold", isDarkMode ? "text-slate-200" : "text-slate-700")}>
+            {source.page}
+          </span>
+        </div>
+        <div className="min-w-0">
+          <span className={isDarkMode ? "text-slate-500" : "text-slate-400"}>chunk_id</span>
+          <span
+            className={cn("ml-2 break-all font-mono text-[11px]", isDarkMode ? "text-slate-300" : "text-slate-600")}
+            title={source.chunk_id}
+          >
+            {source.chunk_id}
+          </span>
+        </div>
       </div>
 
-      {source.text && expanded && (
-        <div className="border-t border-slate-100 px-4 py-3 bg-slate-50">
-          <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">
-            Retrieved context
-          </p>
-          <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-wrap">
-            {source.text}
-          </p>
-        </div>
+      {preview && (
+        <p
+          className={cn(
+            "mt-3 line-clamp-3 whitespace-pre-wrap text-sm leading-relaxed",
+            isDarkMode ? "text-slate-300" : "text-slate-700"
+          )}
+        >
+          {preview}
+        </p>
       )}
     </div>
   );
@@ -143,36 +229,43 @@ function CitationButton({
   citationIndex,
   source,
   page,
+  isDarkMode,
 }: {
   citationIndex: number;
   source: string;
   page: number;
+  isDarkMode: boolean;
 }) {
   const filename = getFilename(source);
 
   return (
-    <span className="relative inline-flex group align-baseline">
+    <span className="relative inline-flex align-baseline">
       <button
         type="button"
-        className="mx-0.5 inline-flex items-center rounded-full bg-blue-50 px-1.5 py-0.5 text-[11px] font-semibold leading-none text-blue-700 ring-1 ring-inset ring-blue-200 transition-colors hover:bg-blue-100 hover:text-blue-800"
+        className={cn(
+          "mx-0.5 inline-flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-semibold leading-none ring-1 ring-inset transition-colors",
+          isDarkMode
+            ? "bg-blue-950 text-blue-200 ring-blue-800 hover:bg-blue-900 hover:text-blue-100"
+            : "bg-blue-50 text-blue-700 ring-blue-200 hover:bg-blue-100 hover:text-blue-800"
+        )}
         aria-label={`${filename}, page ${page}`}
       >
-        [{citationIndex}]
+        {citationIndex}
       </button>
-      <span className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 hidden w-max max-w-[240px] -translate-x-1/2 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 shadow-lg group-hover:block">
-        <span className="block truncate">
-          {filename} · page {page}
-        </span>
-      </span>
     </span>
   );
 }
 
-function AnswerText({ answer }: { answer: string }) {
+function AnswerText({ answer, isDarkMode }: { answer: string; isDarkMode: boolean }) {
   const parts = parseAnswerWithCitations(answer);
 
   return (
-    <p className="text-sm text-slate-800 leading-relaxed whitespace-pre-wrap">
+    <p
+      className={cn(
+        "whitespace-pre-wrap text-sm leading-relaxed",
+        isDarkMode ? "text-slate-200" : "text-slate-800"
+      )}
+    >
       {parts.map((part, index) => {
         if (part.type === "text") {
           return <span key={`text-${index}`}>{part.text}</span>;
@@ -184,6 +277,7 @@ function AnswerText({ answer }: { answer: string }) {
             citationIndex={part.citationIndex}
             source={part.source}
             page={part.page}
+            isDarkMode={isDarkMode}
           />
         );
       })}
@@ -198,6 +292,7 @@ export default function Home() {
   const [response, setResponse] = useState<ChatResponse | null>(null);
   const [loadingStage, setLoadingStage] = useState<LoadingStage>(null);
   const [error, setError] = useState<string | null>(null);
+  const [isDarkMode, setIsDarkMode] = useState(false);
 
   const isLoading = loadingStage !== null;
 
@@ -246,10 +341,17 @@ export default function Home() {
     }
   };
 
+  const citedSources = response ? getCitationSources(response.answer) : [];
+
   return (
-    <div className="min-h-screen bg-slate-50 font-sans">
+    <div className={cn("min-h-screen font-sans transition-colors", isDarkMode ? "bg-slate-950" : "bg-slate-50")}>
       {/* ── Header ── */}
-      <header className="bg-white border-b border-slate-200 px-6 py-4">
+      <header
+        className={cn(
+          "border-b px-6 py-4 transition-colors",
+          isDarkMode ? "border-slate-800 bg-slate-950" : "border-slate-200 bg-white"
+        )}
+      >
         <div className="max-w-6xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center">
@@ -257,14 +359,44 @@ export default function Home() {
                 <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-3-3v6M4 6h16M4 18h16" />
               </svg>
             </div>
-            <span className="text-lg font-bold tracking-tight text-slate-900">RAGUS</span>
+            <span
+              className={cn(
+                "text-lg font-bold tracking-tight",
+                isDarkMode ? "text-slate-100" : "text-slate-900"
+              )}
+            >
+              RAGUS
+            </span>
           </div>
-          <a
-            href="/upload"
-            className="text-sm text-slate-500 hover:text-blue-600 transition-colors font-medium"
+          <button
+            type="button"
+            onClick={() => setIsDarkMode((value) => !value)}
+            className={cn(
+              "relative inline-flex h-8 w-14 items-center rounded-full border p-1 shadow-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2",
+              isDarkMode
+                ? "border-blue-400 bg-blue-600 focus-visible:ring-offset-slate-950"
+                : "border-slate-400 bg-slate-200 focus-visible:ring-offset-white"
+            )}
+            aria-pressed={isDarkMode}
+            aria-label="Toggle dark mode"
           >
-            Upload documents →
-          </a>
+            <span
+              className={cn(
+                "inline-flex h-6 w-6 items-center justify-center rounded-full bg-white text-xs font-semibold shadow transition-transform",
+                isDarkMode ? "translate-x-6 text-blue-700" : "translate-x-0 text-slate-700"
+              )}
+            >
+              {isDarkMode ? (
+                <svg className="h-3 w-3" viewBox="0 0 384 512" fill="currentColor" aria-hidden="true">
+                  <path d="M223.5 32c-123.5 0-224 100.3-224 224s100.5 224 224 224c60.6 0 116.6-24.2 157.4-63.4 5-4.8 6.3-12.3 3.1-18.4s-10.1-9.3-16.9-7.8c-10.2 2.2-20.9 3.4-31.8 3.4-82.8 0-150-67.2-150-150 0-64.9 41.3-120.2 99-141.1 6.5-2.4 10.8-8.6 10.5-15.6s-5-12.8-11.7-14.6C264 37.3 244.1 32 223.5 32z" />
+                </svg>
+              ) : (
+                <svg className="h-3.5 w-3.5" viewBox="0 0 512 512" fill="currentColor" aria-hidden="true">
+                  <path d="M361.5 1.2c5 2.1 8.6 6.6 9.6 11.9L391 121l107.9 19.8c5.3 1 9.8 4.6 11.9 9.6s1.5 10.7-1.6 15.2L446.9 256l62.3 90.3c3.1 4.5 3.7 10.2 1.6 15.2s-6.6 8.6-11.9 9.6L391 391l-19.8 107.9c-1 5.3-4.6 9.8-9.6 11.9s-10.7 1.5-15.2-1.6L256 446.9l-90.3 62.3c-4.5 3.1-10.2 3.7-15.2 1.6s-8.6-6.6-9.6-11.9L121 391 13.1 371.1c-5.3-1-9.8-4.6-11.9-9.6s-1.5-10.7 1.6-15.2L65.1 256 2.8 165.7c-3.1-4.5-3.7-10.2-1.6-15.2s6.6-8.6 11.9-9.6L121 121l19.8-107.9c1-5.3 4.6-9.8 9.6-11.9s10.7-1.5 15.2 1.6L256 65.1l90.3-62.3c4.5-3.1 10.2-3.7 15.2-1.6zM160 256a96 96 0 1 1 192 0 96 96 0 1 1-192 0zm224 0a128 128 0 1 0-256 0 128 128 0 1 0 256 0z" />
+                </svg>
+              )}
+            </span>
+          </button>
         </div>
       </header>
 
@@ -277,20 +409,33 @@ export default function Home() {
 
             {/* Intro */}
             <div>
-              <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 leading-tight">
+              <h1
+                className={cn(
+                  "text-3xl font-extrabold tracking-tight leading-tight",
+                  isDarkMode ? "text-slate-100" : "text-slate-900"
+                )}
+              >
                 RAGUS
               </h1>
-              <p className="mt-1 text-slate-500 text-sm leading-relaxed">
+              <p className={cn("mt-1 text-sm leading-relaxed", isDarkMode ? "text-slate-400" : "text-slate-500")}>
                 OCR-based Vietnamese RAG for university documents.
                 Ask questions grounded in indexed regulations, scholarships, and training rules.
               </p>
             </div>
 
             {/* Input card */}
-            <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+            <div
+              className={cn(
+                "rounded-xl border p-4 shadow-sm transition-colors",
+                isDarkMode ? "border-slate-800 bg-slate-900" : "border-slate-200 bg-white"
+              )}
+            >
               <label
                 htmlFor="query-input"
-                className="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2"
+                className={cn(
+                  "mb-2 block text-xs font-semibold uppercase tracking-wide",
+                  isDarkMode ? "text-slate-100" : "text-black"
+                )}
               >
                 Your question
               </label>
@@ -302,11 +447,13 @@ export default function Home() {
                 onKeyDown={handleKeyDown}
                 placeholder="Ask about university regulations, scholarships, tuition, training rules..."
                 disabled={isLoading}
-                className="w-full resize-none rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:opacity-60 transition"
+                className={cn(
+                  "mb-3 w-full resize-none rounded-lg border px-3 py-2.5 text-sm focus:border-transparent focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-60 transition",
+                  isDarkMode
+                    ? "border-slate-700 bg-slate-950 text-slate-100 placeholder-slate-500"
+                    : "border-slate-200 bg-slate-50 text-slate-800 placeholder-slate-400"
+                )}
               />
-              <p className="text-xs text-slate-400 mt-1 mb-3">
-                Press <kbd className="bg-slate-100 border border-slate-200 rounded px-1 py-0.5 font-mono text-[10px]">⌘ Enter</kbd> to submit
-              </p>
               <button
                 onClick={() => handleAsk()}
                 disabled={isLoading || !query.trim()}
@@ -328,7 +475,12 @@ export default function Home() {
 
             {/* Example questions */}
             <div>
-              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">
+              <p
+                className={cn(
+                  "mb-2 text-xs font-semibold uppercase tracking-wide",
+                  isDarkMode ? "text-slate-100" : "text-black"
+                )}
+              >
                 Example questions
               </p>
               <div className="flex flex-col gap-2">
@@ -337,7 +489,12 @@ export default function Home() {
                     key={q}
                     onClick={() => handleChipClick(q)}
                     disabled={isLoading}
-                    className="text-left text-sm text-slate-700 bg-white border border-slate-200 rounded-lg px-3 py-2 hover:border-blue-400 hover:text-blue-700 hover:bg-blue-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                    className={cn(
+                      "rounded-lg border px-3 py-2 text-left text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+                      isDarkMode
+                        ? "border-slate-700 bg-slate-900 text-slate-300 hover:border-blue-500 hover:bg-slate-800 hover:text-blue-200"
+                        : "border-slate-200 bg-white text-slate-700 hover:border-blue-400 hover:bg-blue-50 hover:text-blue-700"
+                    )}
                   >
                     {q}
                   </button>
@@ -350,14 +507,29 @@ export default function Home() {
           <div className="lg:col-span-3 flex flex-col gap-6">
 
             {/* Answer card */}
-            <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-              <div className="px-5 py-3 border-b border-slate-100 flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-500 uppercase tracking-wide">
+            <div
+              className={cn(
+                "relative z-10 overflow-visible rounded-xl border shadow-sm transition-colors",
+                isDarkMode ? "border-slate-800 bg-slate-900" : "border-slate-200 bg-white"
+              )}
+            >
+              <div
+                className={cn(
+                  "flex items-center justify-between border-b px-5 py-3",
+                  isDarkMode ? "border-slate-800" : "border-slate-100"
+                )}
+              >
+                <span
+                  className={cn(
+                    "text-xs font-semibold uppercase tracking-wide",
+                    isDarkMode ? "text-slate-100" : "text-black"
+                  )}
+                >
                   Answer
                 </span>
                 {response && (
-                  <span className="text-xs text-slate-400">
-                    {response.sources.length} source{response.sources.length !== 1 ? "s" : ""}
+                  <span className={cn("text-xs", isDarkMode ? "text-slate-500" : "text-slate-400")}>
+                    {citedSources.length} source{citedSources.length !== 1 ? "s" : ""}
                   </span>
                 )}
               </div>
@@ -365,7 +537,7 @@ export default function Home() {
                 {/* Loading */}
                 {isLoading && (
                   <div className="flex flex-col gap-3">
-                    <div className="flex items-center gap-2 text-sm text-blue-600">
+                    <div className={cn("flex items-center gap-2 text-sm", isDarkMode ? "text-blue-300" : "text-blue-600")}>
                       {loadingStage === "searching" ? (
                         <>
                           <svg className="w-4 h-4 animate-spin flex-shrink-0" viewBox="0 0 24 24" fill="none">
@@ -390,7 +562,7 @@ export default function Home() {
                       {[80, 95, 65].map((w, i) => (
                         <div
                           key={i}
-                          className="h-3 bg-slate-100 rounded animate-pulse"
+                          className={cn("h-3 rounded animate-pulse", isDarkMode ? "bg-slate-800" : "bg-slate-100")}
                           style={{ width: `${w}%` }}
                         />
                       ))}
@@ -400,7 +572,14 @@ export default function Home() {
 
                 {/* Error */}
                 {!isLoading && error && (
-                  <div className="flex items-start gap-3 text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">
+                  <div
+                    className={cn(
+                      "flex items-start gap-3 rounded-lg border p-3 text-sm",
+                      isDarkMode
+                        ? "border-red-900 bg-red-950 text-red-200"
+                        : "border-red-200 bg-red-50 text-red-700"
+                    )}
+                  >
                     <svg className="w-4 h-4 mt-0.5 flex-shrink-0" viewBox="0 0 20 20" fill="currentColor">
                       <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm-.75-9.75a.75.75 0 011.5 0v3.5a.75.75 0 01-1.5 0v-3.5zm.75 6.25a.75.75 0 100-1.5.75.75 0 000 1.5z" clipRule="evenodd" />
                     </svg>
@@ -410,12 +589,12 @@ export default function Home() {
 
                 {/* Answer text */}
                 {!isLoading && !error && response && (
-                  <AnswerText answer={response.answer} />
+                  <AnswerText answer={response.answer} isDarkMode={isDarkMode} />
                 )}
 
                 {/* Empty state */}
                 {!isLoading && !error && !response && (
-                  <p className="text-sm text-slate-400 leading-relaxed">
+                  <p className={cn("text-sm leading-relaxed", isDarkMode ? "text-slate-500" : "text-slate-400")}>
                     Ask a question to retrieve grounded answers from indexed university documents.
                   </p>
                 )}
@@ -423,23 +602,70 @@ export default function Home() {
             </div>
 
             {/* Sources */}
-            {!isLoading && response && response.sources.length > 0 && (
-              <div>
-                <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2 px-1">
-                  Sources &amp; Retrieved Context
+            {!isLoading && response && (
+              <div className="flex flex-col gap-3">
+                <p
+                  className={cn(
+                    "px-1 text-xs font-semibold uppercase tracking-wide",
+                    "text-black"
+                  )}
+                >
+                  Sources
                 </p>
-                <div className="flex flex-col gap-2">
-                  {response.sources.map((src, i) => (
-                    <SourceCard key={src.chunk_id} source={src} index={i + 1} />
-                  ))}
-                </div>
-              </div>
-            )}
+                {citedSources.length > 0 ? (
+                  <div className="flex flex-col gap-2">
+                    {citedSources.map((src, i) => (
+                      <SourceListItem
+                        key={`${getFilename(src.source).toLowerCase()}-${src.page}`}
+                        source={src}
+                        index={i + 1}
+                        isDarkMode={isDarkMode}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <div className={cn("rounded-lg border px-4 py-3 text-sm", isDarkMode ? "border-slate-800 bg-slate-900 text-slate-400" : "border-slate-200 bg-white text-slate-500")}>
+                    No explicit source citations were found in this answer.
+                  </div>
+                )}
 
-            {/* No sources note */}
-            {!isLoading && response && response.sources.length === 0 && (
-              <div className="text-sm text-slate-400 text-center py-4">
-                No source documents were retrieved for this answer.
+                {response.sources.length > 0 && (
+                  <details
+                    className={cn(
+                      "rounded-lg border",
+                      isDarkMode ? "border-slate-800 bg-slate-900" : "border-slate-200 bg-white"
+                    )}
+                  >
+                    <summary
+                      className={cn(
+                        "cursor-pointer px-4 py-3 text-sm font-semibold",
+                        isDarkMode ? "text-slate-200" : "text-slate-800"
+                      )}
+                    >
+                      Retrieval details
+                    </summary>
+                    <div
+                      className={cn(
+                        "border-t px-4 py-4",
+                        isDarkMode ? "border-slate-800" : "border-slate-100"
+                      )}
+                    >
+                      <p className={cn("mb-3 text-sm", isDarkMode ? "text-slate-400" : "text-slate-500")}>
+                        These are the top retrieved chunks used for debugging. Not all retrieved chunks are necessarily cited in the final answer.
+                      </p>
+                      <div className="flex flex-col gap-2">
+                        {response.sources.map((src, i) => (
+                          <RetrievalChunkCard
+                            key={src.chunk_id || `${src.source}-${src.page}-${i}`}
+                            source={src}
+                            index={i + 1}
+                            isDarkMode={isDarkMode}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  </details>
+                )}
               </div>
             )}
           </div>
@@ -447,7 +673,12 @@ export default function Home() {
       </main>
 
       {/* ── Footer ── */}
-      <footer className="border-t border-slate-200 mt-16 py-6 text-center text-xs text-slate-400">
+      <footer
+        className={cn(
+          "mt-16 border-t py-6 text-center text-xs",
+          isDarkMode ? "border-slate-800 text-slate-500" : "border-slate-200 text-slate-400"
+        )}
+      >
         RAGUS · OCR-based Vietnamese RAG · University Document QA
       </footer>
     </div>
