@@ -20,7 +20,7 @@ def main() -> int:
         "quy định cộng điểm hoạt động ngoại khóa",
     ]
 
-    top_k = 5
+    top_k = 10
     print(f"[TEST-RETRIEVAL] Running {len(queries)} queries with top_k={top_k}")
     print("=" * 100)
 

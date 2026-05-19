@@ -42,7 +42,7 @@ def retrieve_chunks(q: str = Query(..., min_length=1, description="Vietnamese qu
         )
 
     try:
-        results = retrieve(query=query)
+        results = retrieve(query=query, top_k=10)
     except ValueError as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -72,7 +72,7 @@ def ask_question(q: str = Query(..., min_length=1, description="Vietnamese query
         )
 
     try:
-        retrieved_chunks = retrieve(query=query)
+        retrieved_chunks = retrieve(query=query, top_k=10)
     except ValueError as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
