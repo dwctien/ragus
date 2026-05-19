@@ -24,3 +24,5 @@ out/
 # Local data
 backend/data/chroma/
 backend/data
+
+*.tsbuildinfo
