@@ -34,9 +34,14 @@ const EXAMPLE_QUESTIONS = [
 ];
 
 const API_BASE = "/api/v1/chat/ask";
+const FILES_BASE = "http://localhost:8000/files";
 
 function getFilename(source: string) {
   return source.split(/[\\/]/).pop() ?? source;
+}
+
+function getSourcePdfUrl(source: string) {
+  return `${FILES_BASE}/${encodeURIComponent(getFilename(source))}`;
 }
 
 function cn(...classes: Array<string | false | null | undefined>) {
@@ -136,7 +141,17 @@ function SourceListItem({
         )}
         title={`${filename} · page ${source.page}`}
       >
-        <span className="font-medium">{filename}</span>
+        <a
+          href={getSourcePdfUrl(source.source)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={cn(
+            "font-medium underline-offset-2 hover:underline",
+            isDarkMode ? "text-blue-300 hover:text-blue-200" : "text-blue-700 hover:text-blue-800"
+          )}
+        >
+          {filename}
+        </a>
         <span className={cn("mx-1.5", isDarkMode ? "text-slate-500" : "text-slate-400")}>·</span>
         <span className={isDarkMode ? "text-slate-400" : "text-slate-500"}>page {source.page}</span>
       </p>

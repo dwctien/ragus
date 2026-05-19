@@ -1,7 +1,25 @@
-from fastapi import FastAPI
+import sys
+from pathlib import Path, PurePosixPath
+
+from fastapi import FastAPI, HTTPException
+from fastapi.staticfiles import StaticFiles
+
+BACKEND_DIR = Path(__file__).resolve().parents[1]
+if str(BACKEND_DIR) not in sys.path:
+    sys.path.insert(0, str(BACKEND_DIR))
 
 from app.api.router import api_router
 from app.core.config import settings
+
+
+class PDFOnlyStaticFiles(StaticFiles):
+    async def get_response(self, path: str, scope):
+        requested_path = PurePosixPath(path)
+
+        if requested_path.name != path or requested_path.suffix.lower() != ".pdf":
+            raise HTTPException(status_code=404)
+
+        return await super().get_response(path, scope)
 
 
 app = FastAPI(
@@ -10,6 +28,7 @@ app = FastAPI(
     description="RAGUS backend API for university-policy QA.",
 )
 
+app.mount("/files", PDFOnlyStaticFiles(directory=str(BACKEND_DIR / "data")), name="files")
 app.include_router(api_router, prefix=settings.API_V1_PREFIX)
 
 
