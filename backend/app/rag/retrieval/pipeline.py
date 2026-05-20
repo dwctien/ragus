@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from app.core.config import settings
-from app.rag.embeddings.embedding_service import EmbeddingService
+from app.rag.embeddings.embedding_service import get_embedding_service
 from app.rag.vectorstore.chroma_client import ChromaDBClient
 
 
@@ -29,7 +29,7 @@ def retrieve(query: str, top_k: int = DEFAULT_TOP_K) -> list[dict]:
 
     print(f"[RETRIEVAL] Query: {query}")
 
-    embedding_service = EmbeddingService()
+    embedding_service = get_embedding_service()
     query_embedding = embedding_service.embed_query(query)
     print(f"[RETRIEVAL] Query embedding dimension: {len(query_embedding)}")
 

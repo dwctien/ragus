@@ -57,3 +57,20 @@ class EmbeddingService:
 
         embedding = self._get_model().encode(query, convert_to_tensor=False)
         return self._to_list(embedding)
+
+
+_embedding_service: EmbeddingService | None = None
+
+
+def get_embedding_service() -> EmbeddingService:
+    """Return the shared embedding service, loading the model only when needed."""
+    global _embedding_service
+
+    if _embedding_service is None:
+        # Keep FastAPI startup lightweight so uvicorn can bind the port immediately.
+        # Free-tier hosts such as Render may fail deployment if the large embedding
+        # model is loaded during import/startup before the port scanner sees the app.
+        print("[EMBEDDING] Lazy-loading embedding model...")
+        _embedding_service = EmbeddingService(model_name=settings.RAG_EMBEDDING_MODEL_NAME)
+
+    return _embedding_service
