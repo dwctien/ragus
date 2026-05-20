@@ -52,24 +52,18 @@ flowchart LR
     end
 
     O --> S[Downloadable PDF sources]
-```
 
-## Workflow
+    classDef source fill:#E0F2FE,stroke:#0284C7,color:#0F172A
+    classDef process fill:#DCFCE7,stroke:#16A34A,color:#0F172A
+    classDef storage fill:#FEF3C7,stroke:#D97706,color:#0F172A
+    classDef generation fill:#F3E8FF,stroke:#9333EA,color:#0F172A
+    classDef output fill:#FFE4E6,stroke:#E11D48,color:#0F172A
 
-### Offline Indexing
-
-The indexing path converts scanned PDF sources into searchable vector representations:
-
-```text
-PDF -> page images -> OCR -> OCR-aware chunking -> embeddings -> ChromaDB
-```
-
-### Online Retrieval
-
-The runtime path retrieves relevant evidence and generates a grounded response:
-
-```text
-query -> embedding -> retrieval -> Gemini answer -> response policy layer -> answer + citations
+    class A,U,S source
+    class B,C,D,E,Q,R process
+    class V storage
+    class G,P generation
+    class O output
 ```
 
 ## OCR Challenges
@@ -244,13 +238,6 @@ python scripts/ingest_documents.py
 ```
 
 The ingestion script resets the configured ChromaDB collection before storing the newly generated chunks.
-
-## Example Questions
-
-- Sinh viên năm cuối có cần đủ 14 tín chỉ để xét học bổng không?
-- Điểm rèn luyện có dùng để xét tốt nghiệp không?
-- Trường được thành lập vào năm nào?
-- Chuẩn IELTS đầu ra của hệ đại trà là bao nhiêu?
 
 ## Known Limitations
 
