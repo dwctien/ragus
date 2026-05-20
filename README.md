@@ -7,96 +7,51 @@
 [![TailwindCSS](https://img.shields.io/badge/TailwindCSS-3.4-06B6D4?logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
 [![ChromaDB](https://img.shields.io/badge/ChromaDB-Vector%20Store-5B21B6)](https://www.trychroma.com/)
 [![Gemini](https://img.shields.io/badge/Gemini-Grounded%20Generation-4285F4?logo=googlegemini&logoColor=white)](https://ai.google.dev/)
-[![License](https://img.shields.io/badge/License-Not%20specified-lightgrey.svg)](#license)
 
-> OCR-based Vietnamese RAG system for grounded question answering on University of Science, VNU-HCM documents.
+RAGUS is an OCR-based Vietnamese RAG system for question answering on University of Science, VNU-HCM documents. The system processes scanned university PDFs using OCR, semantic retrieval, and grounded LLM generation with citations.
 
-RAGUS is an OCR-first Retrieval-Augmented Generation system designed for Vietnamese university documents from the University of Science, VNU-HCM. It answers questions using scanned PDFs such as regulations, scholarship policies, tuition rules, training rules, student handbook content, and general university information.
-
-The project focuses on practical document-grounded QA: OCR extraction from image-based PDFs, OCR-aware chunking, dense vector retrieval with ChromaDB, Gemini-based answer generation, citations, downloadable source PDFs, and response guardrails for uncertainty handling.
+![RAGUS Demo](docs/demo.png)
 
 ## Features
 
-- OCR pipeline for scanned, image-based university PDFs.
-- Vietnamese semantic retrieval using `BAAI/bge-m3` sentence embeddings.
-- ChromaDB-backed vector index with persistent local storage.
-- Gemini-based grounded answer generation.
-- Source citations with document name and page metadata.
-- Downloadable PDF source files served by the backend.
-- Retrieval inspection scripts for manual debugging and top-k review.
-- OCR-aware chunking to reduce fragmentation caused by noisy page text.
-- Response policy layer for uncertainty handling and grounded answers.
-- Next.js chat frontend with TypeScript and TailwindCSS.
-- FastAPI backend with modular ingestion, retrieval, guardrail, and API layers.
+- OCR pipeline for scanned university PDFs
+- OCR-aware chunking and Vietnamese semantic retrieval
+- ChromaDB vector search with persistent local indexing
+- Gemini-based grounded answer generation with citations
+- Retrieval inspection and debugging tools
+- Downloadable PDF source references
+- FastAPI backend + Next.js frontend
 
 ## System Architecture
 
 ```mermaid
 flowchart LR
     subgraph Offline["Offline Indexing"]
-        A[Scanned university PDFs] --> B[PDF page images]
-        B --> C[OCR extraction]
-        C --> D[OCR-aware chunking]
-        D --> E[BAAI/bge-m3 embeddings]
+        A[Scanned PDFs] --> B[OCR Extraction]
+        B --> C[OCR-aware Chunking]
+        C --> D[Embedding Generation]
+        D --> E[(ChromaDB)]
     end
 
-    E --> V[(ChromaDB vector store)]
-
-    subgraph Online["Online Retrieval"]
-        U[User question] --> Q[Query embedding]
-        Q --> V
-        V --> R[Top-k retrieved chunks]
-        R --> G[Gemini grounded answer generation]
-        G --> P[Response policy layer]
-        P --> O[Answer with citations]
+    subgraph Online["Online QA"]
+        Q[User Query] --> R[Query Embedding]
+        R --> E
+        E --> K[Top-k Retrieval]
+        K --> G[Gemini Generation]
+        G --> P[Response Policy Layer]
+        P --> O[Grounded Answer + Citations]
     end
 
-    O --> S[Downloadable PDF sources]
+    classDef input fill:#DBEAFE,stroke:#2563EB,color:#111827;
+    classDef process fill:#DCFCE7,stroke:#16A34A,color:#111827;
+    classDef storage fill:#FEF3C7,stroke:#D97706,color:#111827;
+    classDef output fill:#FCE7F3,stroke:#DB2777,color:#111827;
 
-    classDef source fill:#E0F2FE,stroke:#0284C7,color:#0F172A
-    classDef process fill:#DCFCE7,stroke:#16A34A,color:#0F172A
-    classDef storage fill:#FEF3C7,stroke:#D97706,color:#0F172A
-    classDef generation fill:#F3E8FF,stroke:#9333EA,color:#0F172A
-    classDef output fill:#FFE4E6,stroke:#E11D48,color:#0F172A
-
-    class A,U,S source
-    class B,C,D,E,Q,R process
-    class V storage
-    class G,P generation
-    class O output
+    class A,Q input;
+    class B,C,D,R,K,G,P process;
+    class E storage;
+    class O output;
 ```
-
-## OCR Challenges
-
-RAGUS is built around the reality that many university documents are scanned PDFs rather than selectable text. This introduces several constraints:
-
-- OCR noise can produce misspellings, broken Vietnamese diacritics, irregular spacing, and page artifacts.
-- Tables often lose their original row-column structure during OCR.
-- Retrieval can find semantically related text, but it does not fully reconstruct complex document layouts.
-- Policy tables, such as IELTS graduation requirement tables, may require careful source inspection because OCR text may flatten columns or separate related values.
-
-The system mitigates these issues with OCR-aware chunking, source citations, and retrieval inspection, but it does not claim perfect document understanding.
-
-## Retrieval Inspection
-
-The project includes a manual retrieval debugging workflow for evaluating what the vector store returns before the LLM generates an answer.
-
-Typical inspection tasks include:
-
-- Running manual Vietnamese queries against the ChromaDB index.
-- Reviewing top-k retrieved chunks, scores, source filenames, page numbers, and chunk IDs.
-- Checking whether OCR-aware chunking keeps policy clauses and related context together.
-- Comparing generated answers against retrieved evidence and original PDF pages.
-- Identifying cases where OCR noise or table flattening affects retrieval quality.
-
-Example:
-
-```bash
-cd backend
-python scripts/inspect_retrieval.py "Chuẩn IELTS đầu ra của hệ đại trà là bao nhiêu?" --top-k 5
-```
-
-For repeatable notes and manual checks, see `eval/manual_retrieval_tests.md`.
 
 ## Tech Stack
 
@@ -114,31 +69,20 @@ For repeatable notes and manual checks, see `eval/manual_retrieval_tests.md`.
 
 ```text
 ragus/
-+-- backend/
-|   +-- app/
-|   |   +-- api/                 # FastAPI routes
-|   |   +-- core/                # Configuration
-|   |   +-- models/              # Request/response models
-|   |   +-- rag/
-|   |   |   +-- chunking/        # OCR-aware chunking
-|   |   |   +-- embeddings/      # BAAI/bge-m3 embedding service
-|   |   |   +-- guardrails/      # Response policy layer
-|   |   |   +-- ingestion/       # Ingestion pipeline
-|   |   |   +-- parsers/         # PDF/OCR parsing
-|   |   |   +-- prompts/         # Grounded QA prompts
-|   |   |   +-- retrieval/       # Retrieval and answer pipeline
-|   |   |   +-- vectorstore/     # ChromaDB client
-|   |   +-- main.py              # FastAPI application
-|   +-- data/                    # Source PDFs and local ChromaDB index
-|   +-- scripts/                 # Ingestion, OCR, embedding, retrieval tests
-+-- eval/
-|   +-- manual_retrieval_tests.md
-+-- frontend/
-|   +-- app/                     # Next.js app router UI
-|   +-- package.json
-|   +-- tailwind.config.ts
-+-- requirements.txt
-+-- README.md
+├── backend/
+│   ├── app/
+│   │   ├── api/          # FastAPI routes
+│   │   ├── rag/          # Retrieval, embeddings, chunking, guardrails
+│   │   └── main.py
+│   ├── data/             # Source PDFs and ChromaDB persistence
+│   └── scripts/          # Ingestion and retrieval inspection tools
+│
+├── frontend/
+│   ├── app/              # Next.js frontend
+│   └── package.json
+│
+├── requirements.txt
+└── README.md
 ```
 
 ## Setup & Installation
@@ -239,25 +183,9 @@ python scripts/ingest_documents.py
 
 The ingestion script resets the configured ChromaDB collection before storing the newly generated chunks.
 
-## Known Limitations
-
-- OCR quality depends on scan resolution, page layout, font quality, and Vietnamese diacritic recognition.
-- Table-heavy documents may lose structural information during OCR, especially when rows and columns are visually dense.
-- Retrieval identifies relevant chunks but does not guarantee complete reconstruction of complex tables or multi-page policy logic.
-- Answers should be treated as grounded assistance, not an official substitute for university regulations.
-- The project is intended to run locally. The `BAAI/bge-m3` embedding model is larger than typical 512MB free-tier deployment limits, so local runtime is the recommended operating mode for reliable indexing and retrieval.
-- No benchmark claims are made; quality should be assessed with targeted retrieval inspection and source verification.
-
 ## Future Improvements
 
-- Add table-aware OCR or layout parsing for policy tables.
-- Add reranking after initial vector retrieval.
-- Add automated evaluation sets for common student-policy questions.
-- Improve citation granularity with page-level snippets and highlighted source spans.
-- Support incremental indexing instead of resetting the full collection.
-- Add optional deployment profiles with smaller embedding models for constrained environments.
-- Add richer admin tools for document ingestion and retrieval diagnostics.
-
-## License
-
-No open-source license file is currently included. Add a `LICENSE` file before distributing, reusing, or accepting external contributions.
+- Expand the document collection with more university materials and support additional formats such as HTML pages crawled from the university website.
+- Add a user feedback/reporting mechanism for reviewing incorrect or uncertain answers and incorporating new rule-based handling in the response policy layer.
+- Introduce response and retrieval caching to reduce repeated embedding and generation costs.
+- Replace heuristic OCR-aware chunking with more robust semantic chunking strategies.
