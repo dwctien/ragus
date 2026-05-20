@@ -37,8 +37,11 @@ const EXAMPLE_QUESTIONS = [
   "Sinh viên có cần nộp đơn xét cấp học bổng khuyến khích học tập không?",
 ];
 
-const API_BASE = "/api/v1/chat/ask";
-const FILES_BASE = "http://localhost:8000/files";
+const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000";
+console.log("API_BASE_URL:", API_BASE_URL);
+
+const FILES_BASE = `${API_BASE_URL}/files`;
 const THEME_STORAGE_KEY = "ragus-theme";
 
 function getStoredTheme() {
@@ -492,7 +495,7 @@ export default function HomeClient({ initialTheme }: { initialTheme: "dark" | "l
       const searchTimer = setTimeout(() => setLoadingStage("generating"), 1200);
 
       const res = await fetch(
-        `${API_BASE}?q=${encodeURIComponent(finalQuery)}`
+        `${API_BASE_URL}/api/v1/chat/ask?q=${encodeURIComponent(finalQuery)}`
       );
 
       clearTimeout(searchTimer);
@@ -505,7 +508,7 @@ export default function HomeClient({ initialTheme }: { initialTheme: "dark" | "l
       setResponse(data);
     } catch {
       setError(
-        "Could not connect to the backend. Make sure FastAPI is running on localhost:8000."
+        "Could not connect to the backend. Check the configured API base URL."
       );
     } finally {
       setLoadingStage(null);
