@@ -9,7 +9,7 @@ from app.core.config import settings
 
 
 logger = logging.getLogger(__name__)
-DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
+DEFAULT_GEMINI_MODEL = "gemini-3.1-flash-lite"
 
 
 class LLMProvider(Protocol):
@@ -97,7 +97,7 @@ def _build_prompt(query: str, retrieved_chunks: list[dict]) -> str:
         "Do not invent facts, make assumptions, or add outside knowledge. "
         "If the context is not sufficient to answer accurately, clearly state that the retrieved documents do not contain enough information. "
         "Answer in Vietnamese. Keep the response concise, objective, and factual. "
-        "Each main point should include a lightweight citation in the form [Nguồn: page X, source Y, chunk_id Z]. "
+        "Each main point should include a lightweight citation in the form [Nguồn: page X, source Y]. "
         f"\n\nCÂU HỎI:\n{query}\n\nNGỮ CẢNH:\n{context}\n\nTRẢ LỜI:"
     )
 
@@ -117,7 +117,7 @@ def _build_citation_suffix(retrieved_chunks: list[dict]) -> str:
             continue
 
         seen.add(key)
-        sources.append(f"[Nguồn: page {page}, {source}, chunk_id {chunk_id}]")
+        sources.append(f"[Nguồn: page {page}, {source}]")
 
         if len(sources) >= 2:
             break
