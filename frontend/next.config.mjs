@@ -8,6 +8,10 @@ const nextConfig = {
         source: "/api/v1/:path*",
         destination: `${backendUrl}/api/v1/:path*`,
       },
+      {
+        source: "/files/:path*",
+        destination: `${backendUrl}/files/:path*`,
+      },
     ];
   },
 };

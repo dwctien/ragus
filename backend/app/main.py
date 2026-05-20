@@ -2,6 +2,7 @@ import sys
 from pathlib import Path, PurePosixPath
 
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
@@ -29,6 +30,14 @@ app = FastAPI(
     title=settings.APP_NAME,
     version=settings.APP_VERSION,
     description="RAGUS backend API for university-policy QA.",
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.BACKEND_CORS_ORIGINS,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 app.mount("/files", PDFOnlyStaticFiles(directory=str(BACKEND_DIR / "data")), name="files")

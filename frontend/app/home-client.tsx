@@ -37,10 +37,8 @@ const EXAMPLE_QUESTIONS = [
   "Sinh viên có cần nộp đơn xét cấp học bổng khuyến khích học tập không?",
 ];
 
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000";
-console.log("API_BASE_URL:", API_BASE_URL);
-
+const API_BASE_URL = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "").replace(/\/$/, "");
+const API_V1_BASE = `${API_BASE_URL}/api/v1`;
 const FILES_BASE = `${API_BASE_URL}/files`;
 const THEME_STORAGE_KEY = "ragus-theme";
 
@@ -495,7 +493,8 @@ export default function HomeClient({ initialTheme }: { initialTheme: "dark" | "l
       const searchTimer = setTimeout(() => setLoadingStage("generating"), 1200);
 
       const res = await fetch(
-        `${API_BASE_URL}/api/v1/chat/ask?q=${encodeURIComponent(finalQuery)}`
+        `${API_V1_BASE}/chat/ask?q=${encodeURIComponent(finalQuery)}`,
+        { cache: "no-store" }
       );
 
       clearTimeout(searchTimer);
@@ -506,10 +505,9 @@ export default function HomeClient({ initialTheme }: { initialTheme: "dark" | "l
 
       const data: ChatResponse = await res.json();
       setResponse(data);
-    } catch {
-      setError(
-        "Could not connect to the backend. Check the configured API base URL."
-      );
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Unknown error";
+      setError(`Could not get an answer from the backend. ${message}`);
     } finally {
       setLoadingStage(null);
     }
