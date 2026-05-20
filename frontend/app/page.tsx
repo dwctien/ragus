@@ -53,12 +53,16 @@ function parseAnswerWithCitations(answer: string): AnswerPart[] {
     const citationRegex =
       /\[Nguồn:\s*page\s+(\d+),\s*(?:source\s+)?([^,\]]+),\s*chunk_id\s+[^\]]+\]/gi;
     const parts: AnswerPart[] = [];
+    const citationIndexes = new Map<string, number>();
     let lastIndex = 0;
-    let citationIndex = 1;
     let match: RegExpExecArray | null;
 
     while ((match = citationRegex.exec(answer)) !== null) {
       const [rawCitation, pageText, source] = match;
+      const sourceText = source.trim();
+      const page = Number(pageText);
+      const citationKey = `${getFilename(sourceText).toLowerCase()}::${page}`;
+      let citationIndex = citationIndexes.get(citationKey);
 
       if (match.index > lastIndex) {
         parts.push({
@@ -67,14 +71,18 @@ function parseAnswerWithCitations(answer: string): AnswerPart[] {
         });
       }
 
+      if (!citationIndex) {
+        citationIndex = citationIndexes.size + 1;
+        citationIndexes.set(citationKey, citationIndex);
+      }
+
       parts.push({
         type: "citation",
         citationIndex,
-        source: source.trim(),
-        page: Number(pageText),
+        source: sourceText,
+        page,
       });
 
-      citationIndex += 1;
       lastIndex = match.index + rawCitation.length;
     }
 
