@@ -1,5 +1,6 @@
 "use client";
 
+import ReactMarkdown, { type Components } from "react-markdown";
 import { useState, useCallback, useEffect } from "react";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -23,6 +24,8 @@ type LoadingStage = "searching" | "generating" | null;
 type AnswerPart =
   | { type: "text"; text: string }
   | { type: "citation"; citationIndex: number; source: string; page: number };
+
+type CitationMap = Record<string, Extract<AnswerPart, { type: "citation" }>>;
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -73,11 +76,16 @@ function applyTheme(theme: "dark" | "light") {
 }
 
 function getFilename(source: string) {
-  return source.split(/[\\/]/).pop() ?? source;
+  const filename = source.split(/[\\/]/).pop() ?? source;
+
+  return filename
+    .replace(/^\s*\d+\s*,\s*/i, "")
+    .replace(/^(?:tài\s*liệu|tai\s*lieu)[\s:_-]+/i, "")
+    .trim();
 }
 
 function getDisplayFilename(source: string) {
-  return getFilename(source).replace(/^(?:tài\s*liệu|tai\s*lieu)[\s:_-]+/i, "");
+  return getFilename(source);
 }
 
 function getSourcePdfUrl(source: string) {
@@ -88,10 +96,14 @@ function cn(...classes: Array<string | false | null | undefined>) {
   return classes.filter(Boolean).join(" ");
 }
 
+function removeSourceDetails(text: string) {
+  return text.replace(/\[Nguồn:[^\]]+\]/gi, "").replace(/\n{3,}/g, "\n\n");
+}
+
 function parseAnswerWithCitations(answer: string): AnswerPart[] {
   try {
     const citationRegex =
-      /\[Nguồn:\s*(?:page|trang)\s+(\d+)(?:\s*[-–]\s*\d+)?,\s*(?:source\s*[:=]?\s*)?([^,\]]+?)(?:,\s*chunk_id\s*[:=]?\s*[^\]]+)?\]/gi;
+      /\[Nguồn:\s*(?:page|trang)\s+(\d+)(?:\s*[-–]\s*\d+)?,\s*(?:source\s*[:=]?\s*)?(?:\d+\s*,\s*)?(.+?)(?:,\s*chunk_id\s*[:=]?\s*[^\]]+)?\]/gi;
     const parts: AnswerPart[] = [];
     const citationIndexes = new Map<string, number>();
     let lastIndex = 0;
@@ -107,7 +119,7 @@ function parseAnswerWithCitations(answer: string): AnswerPart[] {
       if (match.index > lastIndex) {
         parts.push({
           type: "text",
-          text: answer.slice(lastIndex, match.index),
+          text: removeSourceDetails(answer.slice(lastIndex, match.index)),
         });
       }
 
@@ -127,12 +139,12 @@ function parseAnswerWithCitations(answer: string): AnswerPart[] {
     }
 
     if (lastIndex < answer.length) {
-      parts.push({ type: "text", text: answer.slice(lastIndex) });
+      parts.push({ type: "text", text: removeSourceDetails(answer.slice(lastIndex)) });
     }
 
     return parts.length > 0 ? parts : [{ type: "text", text: answer }];
   } catch {
-    return [{ type: "text", text: answer }];
+    return [{ type: "text", text: removeSourceDetails(answer) }];
   }
 }
 
@@ -157,6 +169,25 @@ function getCitationSources(answer: string): Array<Pick<Source, "source" | "page
   });
 
   return citations;
+}
+
+function prepareAnswerMarkdown(answer: string) {
+  const parts = parseAnswerWithCitations(answer);
+  const citations: CitationMap = {};
+  let markdown = "";
+
+  parts.forEach((part, index) => {
+    if (part.type === "text") {
+      markdown += part.text;
+      return;
+    }
+
+    const id = String(index);
+    citations[id] = part;
+    markdown += `\`citation:${id}\``;
+  });
+
+  return { markdown, citations };
 }
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
@@ -322,31 +353,101 @@ function CitationButton({
 }
 
 function AnswerText({ answer, isDarkMode }: { answer: string; isDarkMode: boolean }) {
-  const parts = parseAnswerWithCitations(answer);
+  const { markdown, citations } = prepareAnswerMarkdown(answer);
+  const markdownComponents: Components = {
+    p: ({ children }) => (
+      <p className={cn("mb-3 whitespace-pre-line text-sm leading-7 last:mb-0", isDarkMode ? "text-slate-200" : "text-neutral-800")}>
+        {children}
+      </p>
+    ),
+    ul: ({ children }) => (
+      <ul className="mb-3 list-disc space-y-1 pl-6 text-sm last:mb-0">
+        {children}
+      </ul>
+    ),
+    ol: ({ children }) => (
+      <ol className="mb-3 list-decimal space-y-1 pl-6 text-sm last:mb-0">
+        {children}
+      </ol>
+    ),
+    li: ({ children }) => (
+      <li className={cn("leading-7", isDarkMode ? "text-slate-200" : "text-neutral-800")}>
+        {children}
+      </li>
+    ),
+    strong: ({ children }) => (
+      <strong className={cn("font-semibold", isDarkMode ? "text-slate-100" : "text-neutral-900")}>
+        {children}
+      </strong>
+    ),
+    em: ({ children }) => <em className="italic">{children}</em>,
+    h1: ({ children }) => (
+      <h1 className={cn("mb-2 mt-4 text-xl font-semibold", isDarkMode ? "text-slate-100" : "text-neutral-900")}>
+        {children}
+      </h1>
+    ),
+    h2: ({ children }) => (
+      <h2 className={cn("mb-2 mt-4 text-lg font-semibold", isDarkMode ? "text-slate-100" : "text-neutral-900")}>
+        {children}
+      </h2>
+    ),
+    h3: ({ children }) => (
+      <h3 className={cn("mb-2 mt-4 text-base font-semibold", isDarkMode ? "text-slate-100" : "text-neutral-900")}>
+        {children}
+      </h3>
+    ),
+    h4: ({ children }) => (
+      <h4 className={cn("mb-2 mt-4 text-sm font-semibold", isDarkMode ? "text-slate-100" : "text-neutral-900")}>
+        {children}
+      </h4>
+    ),
+    br: () => <br />,
+    code: ({ children }) => {
+      const value = String(children);
+
+      if (value.startsWith("citation:")) {
+        const citation = citations[value.slice("citation:".length)];
+
+        if (citation) {
+          return (
+            <CitationButton
+              citationIndex={citation.citationIndex}
+              source={citation.source}
+              page={citation.page}
+              isDarkMode={isDarkMode}
+            />
+          );
+        }
+      }
+
+      return (
+        <code className={cn("rounded px-1 py-0.5 text-[0.9em]", isDarkMode ? "bg-slate-800 text-slate-100" : "bg-slate-100 text-neutral-900")}>
+          {children}
+        </code>
+      );
+    },
+    a: ({ href, children }) => {
+      return (
+        <a
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={cn(
+            "font-medium underline underline-offset-2",
+            isDarkMode ? "text-blue-300 hover:text-blue-200" : "text-blue-700 hover:text-blue-800"
+          )}
+        >
+          {children}
+        </a>
+      );
+    },
+  };
 
   return (
-    <p
-      className={cn(
-        "whitespace-pre-wrap text-sm leading-relaxed",
-        isDarkMode ? "text-slate-200" : "text-slate-800"
-      )}
-    >
-      {parts.map((part, index) => {
-        if (part.type === "text") {
-          return <span key={`text-${index}`}>{part.text}</span>;
-        }
-
-        return (
-          <CitationButton
-            key={`citation-${index}`}
-            citationIndex={part.citationIndex}
-            source={part.source}
-            page={part.page}
-            isDarkMode={isDarkMode}
-          />
-        );
-      })}
-    </p>
+    // LLM responses already contain lightweight markdown formatting, so render it safely without raw HTML.
+    <div className="text-sm">
+      <ReactMarkdown components={markdownComponents}>{markdown}</ReactMarkdown>
+    </div>
   );
 }
 
