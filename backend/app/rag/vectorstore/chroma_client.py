@@ -70,7 +70,7 @@ class ChromaDBClient:
         print(f"[CHROMA] Inserted {len(chunks)} chunks")
         print(f"[CHROMA] Collection size: {self.collection.count()}")
     
-    def query(self, query_embedding: list[float], top_k: int = 10) -> list[dict]:
+    def query(self, query_embedding: list[float], top_k: int = 8) -> list[dict]:
         """Retrieve top-k most similar chunks using semantic similarity."""
         if not query_embedding:
             raise ValueError("Query embedding cannot be empty")

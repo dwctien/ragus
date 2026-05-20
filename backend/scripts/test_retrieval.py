@@ -8,7 +8,7 @@ BACKEND_DIR = Path(__file__).resolve().parents[1]
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
-from app.rag.retrieval.pipeline import retrieve
+from app.rag.retrieval.pipeline import DEFAULT_TOP_K, retrieve
 
 
 def main() -> int:
@@ -20,7 +20,7 @@ def main() -> int:
         "quy định cộng điểm hoạt động ngoại khóa",
     ]
 
-    top_k = 10
+    top_k = DEFAULT_TOP_K
     print(f"[TEST-RETRIEVAL] Running {len(queries)} queries with top_k={top_k}")
     print("=" * 100)
 

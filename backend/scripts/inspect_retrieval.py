@@ -16,11 +16,11 @@ if hasattr(sys.stderr, "reconfigure"):
     sys.stderr.reconfigure(encoding="utf-8", line_buffering=True)
 
 from app.rag.embeddings.embedding_service import EmbeddingService
+from app.rag.retrieval.pipeline import DEFAULT_TOP_K
 from app.rag.vectorstore.chroma_client import ChromaDBClient
 
 
 COLLECTION_NAME = "ragus_documents"
-DEFAULT_TOP_K = 10
 EMBEDDING_MODEL = "BAAI/bge-m3"
 SAMPLE_QUERIES = [
     "trường được thành lập vào năm nào",

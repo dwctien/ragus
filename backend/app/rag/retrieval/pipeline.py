@@ -5,6 +5,9 @@ from app.rag.embeddings.embedding_service import EmbeddingService
 from app.rag.vectorstore.chroma_client import ChromaDBClient
 
 
+DEFAULT_TOP_K = 8
+
+
 def _normalize_metadata(metadata: dict | None) -> dict:
     if metadata is None:
         metadata = {}
@@ -16,7 +19,7 @@ def _normalize_metadata(metadata: dict | None) -> dict:
     }
 
 
-def retrieve(query: str, top_k: int = 10) -> list[dict]:
+def retrieve(query: str, top_k: int = DEFAULT_TOP_K) -> list[dict]:
     """Execute semantic retrieval for a user query and return top-k chunks."""
     if not query or not query.strip():
         raise ValueError("Query cannot be empty.")
