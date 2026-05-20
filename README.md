@@ -33,18 +33,23 @@ The project focuses on practical document-grounded QA: OCR extraction from image
 
 ```mermaid
 flowchart LR
-    A[Scanned university PDFs] --> B[PDF page rendering]
-    B --> C[OCR extraction]
-    C --> D[OCR-aware chunking]
-    D --> E[BAAI/bge-m3 embeddings]
-    E --> F[(ChromaDB)]
+    subgraph Offline["Offline Indexing"]
+        A[Scanned university PDFs] --> B[PDF page images]
+        B --> C[OCR extraction]
+        C --> D[OCR-aware chunking]
+        D --> E[BAAI/bge-m3 embeddings]
+    end
 
-    U[User question] --> Q[Query embedding]
-    Q --> F
-    F --> R[Top-k retrieved chunks]
-    R --> G[Gemini grounded generation]
-    G --> P[Response policy layer]
-    P --> O[Answer with citations]
+    E --> V[(ChromaDB vector store)]
+
+    subgraph Online["Online Retrieval"]
+        U[User question] --> Q[Query embedding]
+        Q --> V
+        V --> R[Top-k retrieved chunks]
+        R --> G[Gemini grounded answer generation]
+        G --> P[Response policy layer]
+        P --> O[Answer with citations]
+    end
 
     O --> S[Downloadable PDF sources]
 ```
@@ -59,32 +64,12 @@ The indexing path converts scanned PDF sources into searchable vector representa
 PDF -> page images -> OCR -> OCR-aware chunking -> embeddings -> ChromaDB
 ```
 
-```mermaid
-flowchart TD
-    A[PDF documents in backend/data] --> B[Render pages as images]
-    B --> C[Run OCR per page]
-    C --> D[Normalize OCR text]
-    D --> E[Create OCR-aware chunks]
-    E --> F[Generate BAAI/bge-m3 embeddings]
-    F --> G[Store chunks, metadata, and vectors in ChromaDB]
-```
-
 ### Online Retrieval
 
 The runtime path retrieves relevant evidence and generates a grounded response:
 
 ```text
 query -> embedding -> retrieval -> Gemini answer -> response policy layer -> answer + citations
-```
-
-```mermaid
-flowchart TD
-    Q[User query] --> E[Generate query embedding]
-    E --> R[Retrieve top-k chunks from ChromaDB]
-    R --> I[Inspect source metadata]
-    I --> G[Generate grounded answer with Gemini]
-    G --> P[Apply response policy and uncertainty handling]
-    P --> A[Return answer, citations, and source links]
 ```
 
 ## OCR Challenges
