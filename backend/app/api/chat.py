@@ -4,8 +4,6 @@ from fastapi import APIRouter, HTTPException, Query, status
 
 from app.models.chat import AnswerResponse, RetrievalResponse, RetrievalResult, SourceReference
 from app.rag.guardrails.response_policy import apply_response_policy
-from app.rag.retrieval.pipeline import retrieve
-from app.services.llm_provider import generate_answer
 
 
 router = APIRouter()
@@ -43,6 +41,10 @@ def retrieve_chunks(q: str = Query(..., min_length=1, description="Vietnamese qu
         )
 
     try:
+        # Import retrieval only when a request needs it so FastAPI startup does
+        # not import sentence-transformers/ChromaDB before uvicorn binds a port.
+        from app.rag.retrieval.pipeline import retrieve
+
         results = retrieve(query=query)
     except ValueError as exc:
         raise HTTPException(
@@ -73,6 +75,10 @@ def ask_question(q: str = Query(..., min_length=1, description="Vietnamese query
         )
 
     try:
+        # Import retrieval only when a request needs it so FastAPI startup does
+        # not import sentence-transformers/ChromaDB before uvicorn binds a port.
+        from app.rag.retrieval.pipeline import retrieve
+
         retrieved_chunks = retrieve(query=query)
     except ValueError as exc:
         raise HTTPException(
@@ -87,6 +93,10 @@ def ask_question(q: str = Query(..., min_length=1, description="Vietnamese query
         ) from exc
 
     try:
+        # Gemini is initialized lazily inside generate_answer; importing it here
+        # keeps startup lightweight on free-tier hosts such as Render.
+        from app.services.llm_provider import generate_answer
+
         draft_answer = generate_answer(query=query, retrieved_chunks=retrieved_chunks)
         answer = apply_response_policy(
             query=query,

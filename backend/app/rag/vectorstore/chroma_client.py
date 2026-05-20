@@ -124,3 +124,23 @@ class ChromaClientFactory:
     def create_client(persist_dir: str | Path = settings.RAG_CHROMA_PERSIST_DIRECTORY, collection_name: str = settings.RAG_CHROMA_COLLECTION_NAME) -> ChromaDBClient:
         """Create and return a configured ChromaDB client."""
         return ChromaDBClient(persist_dir=persist_dir, collection_name=collection_name)
+
+
+_chroma_client: ChromaDBClient | None = None
+
+
+def get_chroma_client() -> ChromaDBClient:
+    """Return the shared ChromaDB client, opening the collection only on demand."""
+    global _chroma_client
+
+    if _chroma_client is None:
+        # Opening the persistent collection can touch disk and should happen in a
+        # request path, not during FastAPI import/startup while Render is scanning
+        # for an open port.
+        print("[CHROMA] Lazy-opening ChromaDB client...")
+        _chroma_client = ChromaDBClient(
+            persist_dir=settings.RAG_CHROMA_PERSIST_DIRECTORY,
+            collection_name=settings.RAG_CHROMA_COLLECTION_NAME,
+        )
+
+    return _chroma_client

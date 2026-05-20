@@ -12,6 +12,9 @@ from app.api.router import api_router
 from app.core.config import settings
 
 
+print("[STARTUP] creating FastAPI app")
+
+
 class PDFOnlyStaticFiles(StaticFiles):
     async def get_response(self, path: str, scope):
         requested_path = PurePosixPath(path)
@@ -30,8 +33,17 @@ app = FastAPI(
 
 app.mount("/files", PDFOnlyStaticFiles(directory=str(BACKEND_DIR / "data")), name="files")
 app.include_router(api_router, prefix=settings.API_V1_PREFIX)
+print("[STARTUP] routers mounted")
+
+
+@app.get("/", tags=["health"])
+def root_health_check() -> dict[str, str]:
+    return {"status": "ok"}
 
 
 @app.get("/health", tags=["health"])
 def health_check() -> dict[str, str]:
     return {"status": "ok"}
+
+
+print("[STARTUP] app ready")

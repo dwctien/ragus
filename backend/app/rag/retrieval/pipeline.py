@@ -1,8 +1,7 @@
 from __future__ import annotations
 
-from app.core.config import settings
 from app.rag.embeddings.embedding_service import get_embedding_service
-from app.rag.vectorstore.chroma_client import ChromaDBClient
+from app.rag.vectorstore.chroma_client import get_chroma_client
 
 
 DEFAULT_TOP_K = 8
@@ -33,10 +32,7 @@ def retrieve(query: str, top_k: int = DEFAULT_TOP_K) -> list[dict]:
     query_embedding = embedding_service.embed_query(query)
     print(f"[RETRIEVAL] Query embedding dimension: {len(query_embedding)}")
 
-    chroma_client = ChromaDBClient(
-        persist_dir=settings.RAG_CHROMA_PERSIST_DIRECTORY,
-        collection_name=settings.RAG_CHROMA_COLLECTION_NAME,
-    )
+    chroma_client = get_chroma_client()
     raw_results = chroma_client.query(query_embedding=query_embedding, top_k=top_k)
 
     retrieved = [
