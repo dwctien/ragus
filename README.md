@@ -63,7 +63,6 @@ flowchart LR
 | Embeddings | `sentence-transformers`, `BAAI/bge-m3` |
 | Vector Store | ChromaDB |
 | Generation | Google Gemini |
-| Evaluation / Debugging | Manual retrieval scripts, top-k inspection |
 
 ## Project Structure
 
@@ -118,7 +117,7 @@ RAG_EMBEDDING_MODEL_NAME=BAAI/bge-m3
 RAG_CHROMA_COLLECTION_NAME=ragus_documents
 ```
 
-`RAG_EMBEDDING_MODEL_NAME` is used by the current backend configuration. `EMBEDDING_MODEL_NAME` is included as a conventional alias for environments that map model names externally.
+The embedding model and ChromaDB collection can be configured through environment variables.
 
 ### Frontend Setup
 
@@ -183,9 +182,16 @@ python scripts/ingest_documents.py
 
 The ingestion script resets the configured ChromaDB collection before storing the newly generated chunks.
 
+## Known Limitations
+
+- OCR quality depends heavily on scan quality and document layout.
+- Questions that require synthesizing evidence across multiple distant document sections may still produce incomplete or incorrect answers.
+- Retrieved context can occasionally include semantically related but irrelevant information, especially for broad or ambiguous queries.
+- Retrieval quality is sensitive to chunking strategy and top-k configuration; relevant evidence may exist in the index but fall outside the retrieved context window.
+
 ## Future Improvements
 
 - Expand the document collection with more university materials and support additional formats such as HTML pages crawled from the university website.
 - Add a user feedback/reporting mechanism for reviewing incorrect or uncertain answers and incorporating new rule-based handling in the response policy layer.
 - Introduce response and retrieval caching to reduce repeated embedding and generation costs.
-- Replace heuristic OCR-aware chunking with more robust semantic chunking strategies.
+- Replace heuristic chunking with more robust semantic chunking strategies.
