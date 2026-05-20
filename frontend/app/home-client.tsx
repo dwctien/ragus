@@ -30,10 +30,11 @@ type CitationMap = Record<string, Extract<AnswerPart, { type: "citation" }>>;
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 const EXAMPLE_QUESTIONS = [
-  "Trường được thành lập vào năm nào?",
-  "Sinh viên năm cuối có cần đủ 14 tín chỉ để xét học bổng không?",
+  "Tôi có thể liên hệ phòng công tác sinh viên như thế nào?",
+  "Cách tính điểm trung bình tích lũy?",
+  "Khi nào sinh viên bị buộc thôi học?",
   "Sinh viên chương trình đại trà được đăng ký tối đa mấy tín chỉ?",
-  "Điểm rèn luyện có dùng để xét tốt nghiệp không?",
+  "Sinh viên có cần nộp đơn xét cấp học bổng khuyến khích học tập không?",
 ];
 
 const API_BASE = "/api/v1/chat/ask";
@@ -532,23 +533,28 @@ export default function HomeClient({ initialTheme }: { initialTheme: "dark" | "l
         className={cn(
           "border-b px-6 py-4 transition-colors",
           isDarkMode ? "border-slate-800 bg-slate-950" : "border-slate-200 bg-white"
-        )}
+        )}  
       >
         <div className="max-w-6xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center">
-              <svg viewBox="0 0 24 24" className="w-4 h-4 text-white fill-none stroke-current stroke-2">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-3-3v6M4 6h16M4 18h16" />
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-600">
+              <svg viewBox="0 0 640 512" className="h-6 w-7 text-white" fill="currentColor" aria-hidden="true">
+                <path d="M320 0c17.7 0 32 14.3 32 32v64h120c39.8 0 72 32.2 72 72v272c0 39.8-32.2 72-72 72H168c-39.8 0-72-32.2-72-72V168c0-39.8 32.2-72 72-72h120V32c0-17.7 14.3-32 32-32zM208 384c-8.8 0-16 7.2-16 16s7.2 16 16 16h224c8.8 0 16-7.2 16-16s-7.2-16-16-16H208zm-16-96a48 48 0 1 0 0-96 48 48 0 1 0 0 96zm304-48a48 48 0 1 0-96 0 48 48 0 1 0 96 0zM32 224c17.7 0 32 14.3 32 32v128c0 17.7-14.3 32-32 32S0 401.7 0 384V256c0-17.7 14.3-32 32-32zm576 0c17.7 0 32 14.3 32 32v128c0 17.7-14.3 32-32 32s-32-14.3-32-32V256c0-17.7 14.3-32 32-32z" />
               </svg>
             </div>
-            <span
-              className={cn(
-                "text-lg font-bold tracking-tight",
-                isDarkMode ? "text-slate-100" : "text-slate-900"
-              )}
-            >
-              RAGUS
-            </span>
+            <div className="flex flex-col leading-tight">
+              <span
+                className={cn(
+                  "text-xl font-black tracking-tight",
+                  isDarkMode ? "text-slate-100" : "text-slate-900"
+                )}
+              >
+                RAGUS
+              </span>
+              <span className={cn("text-xs sm:text-sm", isDarkMode ? "text-slate-400" : "text-slate-500")}>
+                AI-powered Q&A for University of Science, VNU-HCM
+              </span>
+            </div>
           </div>
           <button
             type="button"
@@ -589,22 +595,6 @@ export default function HomeClient({ initialTheme }: { initialTheme: "dark" | "l
           {/* ── Left column ── */}
           <div className="lg:col-span-2 flex flex-col gap-6">
 
-            {/* Intro */}
-            <div>
-              <h1
-                className={cn(
-                  "text-3xl font-extrabold tracking-tight leading-tight",
-                  isDarkMode ? "text-slate-100" : "text-slate-900"
-                )}
-              >
-                RAGUS
-              </h1>
-              <p className={cn("mt-1 text-sm leading-relaxed", isDarkMode ? "text-slate-400" : "text-slate-500")}>
-                OCR-based Vietnamese RAG for university documents.
-                Ask questions grounded in indexed regulations, scholarships, and training rules.
-              </p>
-            </div>
-
             {/* Input card */}
             <div
               className={cn(
@@ -615,8 +605,8 @@ export default function HomeClient({ initialTheme }: { initialTheme: "dark" | "l
               <label
                 htmlFor="query-input"
                 className={cn(
-                  "mb-2 block text-xs font-semibold uppercase tracking-wide",
-                  isDarkMode ? "text-slate-100" : "text-black"
+                  "mb-2 block text-xs font-bold uppercase tracking-wide",
+                  isDarkMode ? "text-blue-300" : "text-blue-700"
                 )}
               >
                 Your question
@@ -627,7 +617,7 @@ export default function HomeClient({ initialTheme }: { initialTheme: "dark" | "l
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={handleKeyDown}
-                placeholder="Ask about university regulations, scholarships, tuition, training rules..."
+                placeholder="Ask anything about University of Science, VNU-HCM..."
                 disabled={isLoading}
                 className={cn(
                   "mb-3 w-full resize-none rounded-lg border px-3 py-2.5 text-sm focus:border-transparent focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-60 transition",
@@ -659,8 +649,8 @@ export default function HomeClient({ initialTheme }: { initialTheme: "dark" | "l
             <div>
               <p
                 className={cn(
-                  "mb-2 text-xs font-semibold uppercase tracking-wide",
-                  isDarkMode ? "text-slate-100" : "text-black"
+                  "mb-2 text-xs font-bold uppercase tracking-wide",
+                  isDarkMode ? "text-blue-300" : "text-blue-700"
                 )}
               >
                 Example questions
@@ -703,8 +693,8 @@ export default function HomeClient({ initialTheme }: { initialTheme: "dark" | "l
               >
                 <span
                   className={cn(
-                    "text-xs font-semibold uppercase tracking-wide",
-                    isDarkMode ? "text-slate-100" : "text-black"
+                    "text-xs font-bold uppercase tracking-wide",
+                    isDarkMode ? "text-blue-300" : "text-blue-700"
                   )}
                 >
                   Answer
@@ -788,8 +778,8 @@ export default function HomeClient({ initialTheme }: { initialTheme: "dark" | "l
               <div className="flex flex-col gap-3">
                 <p
                   className={cn(
-                    "px-1 text-xs font-semibold uppercase tracking-wide",
-                    "text-black"
+                    "px-1 text-xs font-bold uppercase tracking-wide",
+                    isDarkMode ? "text-blue-300" : "text-blue-700"
                   )}
                 >
                   Sources
@@ -861,7 +851,7 @@ export default function HomeClient({ initialTheme }: { initialTheme: "dark" | "l
           isDarkMode ? "border-slate-800 text-slate-500" : "border-slate-200 text-slate-400"
         )}
       >
-        RAGUS · OCR-based Vietnamese RAG · University Document QA
+        RAGUS · AI-powered Q&A for University of Science, VNU-HCM
       </footer>
     </div>
   );
