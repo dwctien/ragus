@@ -40,6 +40,10 @@ function getFilename(source: string) {
   return source.split(/[\\/]/).pop() ?? source;
 }
 
+function getDisplayFilename(source: string) {
+  return getFilename(source).replace(/^(?:tài\s*liệu|tai\s*lieu)[\s:_-]+/i, "");
+}
+
 function getSourcePdfUrl(source: string) {
   return `${FILES_BASE}/${encodeURIComponent(getFilename(source))}`;
 }
@@ -51,7 +55,7 @@ function cn(...classes: Array<string | false | null | undefined>) {
 function parseAnswerWithCitations(answer: string): AnswerPart[] {
   try {
     const citationRegex =
-      /\[Nguồn:\s*page\s+(\d+),\s*(?:source\s+)?([^,\]]+),\s*chunk_id\s+[^\]]+\]/gi;
+      /\[Nguồn:\s*(?:page|trang)\s+(\d+)(?:\s*[-–]\s*\d+)?,\s*(?:source\s*[:=]?\s*)?([^,\]]+?)(?:,\s*chunk_id\s*[:=]?\s*[^\]]+)?\]/gi;
     const parts: AnswerPart[] = [];
     const citationIndexes = new Map<string, number>();
     let lastIndex = 0;
@@ -131,6 +135,7 @@ function SourceListItem({
   isDarkMode: boolean;
 }) {
   const filename = getFilename(source.source);
+  const displayFilename = getDisplayFilename(source.source);
 
   return (
     <div
@@ -147,7 +152,7 @@ function SourceListItem({
           "min-w-0 flex-1 truncate text-sm",
           isDarkMode ? "text-slate-200" : "text-slate-700"
         )}
-        title={`${filename} · page ${source.page}`}
+        title={`${displayFilename} · page ${source.page}`}
       >
         <a
           href={getSourcePdfUrl(source.source)}
@@ -158,7 +163,7 @@ function SourceListItem({
             isDarkMode ? "text-blue-300 hover:text-blue-200" : "text-blue-700 hover:text-blue-800"
           )}
         >
-          {filename}
+          {displayFilename}
         </a>
         <span className={cn("mx-1.5", isDarkMode ? "text-slate-500" : "text-slate-400")}>·</span>
         <span className={isDarkMode ? "text-slate-400" : "text-slate-500"}>page {source.page}</span>
@@ -177,6 +182,7 @@ function RetrievalChunkCard({
   isDarkMode: boolean;
 }) {
   const filename = getFilename(source.source);
+  const displayFilename = getDisplayFilename(source.source);
   const rank = source.rank ?? index;
   const preview = source.text?.trim();
 
@@ -198,9 +204,9 @@ function RetrievalChunkCard({
           <span className={isDarkMode ? "text-slate-500" : "text-slate-400"}>source</span>
           <span
             className={cn("ml-2 font-semibold", isDarkMode ? "text-slate-200" : "text-slate-700")}
-            title={filename}
+            title={displayFilename}
           >
-            {filename}
+            {displayFilename}
           </span>
         </div>
         <div>
